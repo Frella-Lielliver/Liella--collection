@@ -28,8 +28,15 @@
     appId:             "1:1434372741:web:103d09e9f66713fceb77ec"
   };
 
-  // ★ 編集できるオーナーのGmailアドレス（このアドレスのみ編集可能）
-  const OWNER_EMAIL = "tomoyadayo45105963@gmail.com";
+  // ★ 編集できるオーナーのメールアドレスの SHA-256（アドレスそのものはページに書かない）
+  //   画面の表示を切り替えるためだけの判定。実際に書き込めるかは Firestore のルールで決まる。
+  //   作り方：メールアドレスを小文字で SHA-256 にかけた16進数
+  const OWNER_EMAIL_SHA256 = "f2e3fdb7c68b2da6e6c1f2c2cf53c9df6addb27c680f644286904970e66d1de0";
+
+  async function sha256Hex(text) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+  }
 
   // ─── Firebase 初期化 ───────────────────────────────────────
   const app  = initializeApp(firebaseConfig);
@@ -89,8 +96,9 @@
     try {
       updateAuthUI(null);   // まず既定ボタンを出す
       onAuthStateChanged(auth,
-        user => {
-          isOwner = !!(user && user.email === OWNER_EMAIL);
+        async user => {
+          isOwner = !!(user && user.email
+            && await sha256Hex(user.email.toLowerCase()) === OWNER_EMAIL_SHA256);
           updateAuthUI(user);
           render();
         },
